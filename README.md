@@ -3,137 +3,175 @@ from tkinter import messagebox
 import random
 
 
-start_window = tk.Tk()
-start_window.title("START GAME")
-start_window.geometry("300x300")
-
-
-player_choice = tk.StringVar(value="X")
-opponent_choice = tk.StringVar(value="Player")
-player_name = tk.StringVar(value="you")
 current_player = "X"
+player_names = {"X": "Player X", "O": "Player O"}
+player_scores = {"X": 0, "O": 0}
 buttons = []
-game_window = None
+game_mode = "2P"
 
+
+window = tk.Tk()
+window.title("tic tac toe")
+window.geometry("600x700")
+window.resizable(False, False)
+
+def select_mode():
+    global game_mode
+    game_mode = mode_var.get()
+    mode_frame.pack_forget()
+    show_name_input()
+
+def show_name_input():
+    if game_mode == "1P":
+        label_o.grid_remove()
+        entry_o.grid_remove()
+    else:
+        label_o.grid()
+        entry_o.grid()
+    name_frame.pack(pady=20)
+
+def go_back_to_mode():
+    name_frame.pack_forget()
+    mode_frame.pack(pady=20)
 
 def start_game():
-    global current_player, game_window, buttons, opponent_choice
+    name_x = entry_x.get().strip()
+    name_o = entry_o.get().strip()
 
-    current_player = player_choice.get()
-    player_symbol = player_choice.get()
-    opponent = opponent_choice.get()
-    name = player_name.get()
+    if game_mode == "2P" and (name_x == "" or name_o == ""):
+        messagebox.showwarning("Error", "Please enter both player names.")
+        return
+    elif game_mode == "1P" and name_x == "":
+        messagebox.showwarning("Error", "Please enter your name.")
+        return
 
-    start_window.destroy()
+    player_names["X"] = name_x
+    player_names["O"] = name_o if game_mode == "2P" else "Computer"
 
-   
-    game_window = tk.Tk()
-    game_window.title("tic tac toe")
-    game_window.geometry("300x350")
+    name_frame.pack_forget()
+    create_game_board()
+
+def create_game_board():
+    global buttons, score_label_x, score_label_o
+
+    score_frame = tk.Frame(window)
+    score_frame.pack(pady=10)
+
+    score_label_x = tk.Label(score_frame, text=f"{player_names['X']}: 0", font=("Arial", 16), fg="red")
+    score_label_x.grid(row=0, column=0, padx=30)
+
+    score_label_o = tk.Label(score_frame, text=f"{player_names['O']}: 0", font=("Arial", 16), fg="blue")
+    score_label_o.grid(row=0, column=1, padx=30)
 
     buttons.clear()
+    buttons.extend([[None for _ in range(3)] for _ in range(3)])
+    game_frame = tk.Frame(window)
+    game_frame.pack(pady=10)
 
-    def check_winner():
-        for combo in [
-            [0, 1, 2], [3, 4, 5], [6, 7, 8],
-            [0, 3, 6], [1, 4, 7], [2, 5, 8],
-            [0, 4, 8], [2, 4, 6]
-        ]:
-            if (buttons[combo[0]]["text"] == buttons[combo[1]]["text"] == buttons[combo[2]]["text"] != ""):
-                for index in combo:
-                    buttons[index].config(bg="lightgreen")
-                return buttons[combo[0]]["text"]
-        return None
+    for i in range(3):
+        for j in range(3):
+            btn = tk.Button(game_frame, text="", width=8, height=4, font=("Arial", 24),
+                            command=lambda x=i, y=j: on_click(x, y))
+            btn.grid(row=i, column=j, padx=5, pady=5)
+            buttons[i][j] = btn
 
-    def bot_move():
-        empty_indices = [i for i, btn in enumerate(buttons) if btn["text"] == ""]
-        if empty_indices:
-            move = random.choice(empty_indices)
-            buttons[move]["text"] = "O" if player_symbol == "X" else "X"
-            winner = check_winner()
-            if winner:
-                messagebox.showinfo("end game", f"{'computer' if winner != player_symbol else name} win!")
-                reset_game()
-            elif all(button["text"] != "" for button in buttons):
-                messagebox.showinfo("draw , game ended in a draw")
-                reset_game()
+    reset_btn = tk.Button(window, text="Reset", font=("Arial", 14), width=15, command=reset_game)
+    reset_btn.pack(pady=10)
 
-    def on_click(i):
-        nonlocal current_player
-        if buttons[i]["text"] == "":
-            buttons[i]["text"] = current_player
-            winner = check_winner()
-            if winner:
-                messagebox.showinfo("end game", f"{name if winner == player_symbol else 'computer'} win!")
-                reset_game()
-                return
-            elif all(button["text"] != "" for button in buttons):
-                messagebox.showinfo("draw , game ended in a draw")
-                reset_game()
-                return
+def on_click(x, y):
+    global current_player
+    if buttons[x][y]['text'] == "":
+        buttons[x][y]['text'] = current_player
+        buttons[x][y]['fg'] = "red" if current_player == "X" else "blue"
 
-          
+        if check_winner():
+            player_scores[current_player] += 1
+            update_scoreboard()
+            winner_name = player_names[current_player]
+            messagebox.showinfo("Game Over", f"{winner_name} wins!")
+            reset_game()
+        elif is_draw():
+            messagebox.showinfo("Game Over", "It's a draw!")
+            reset_game()
+        else:
             current_player = "O" if current_player == "X" else "X"
+            if game_mode == "1P" and current_player == "O":
+                window.after(500, computer_move)
 
-          
-            if opponent == "Bot" and current_player != player_symbol:
-                game_window.after(500, bot_move)
-                current_player = player_symbol  
+def computer_move():
+    empty_cells = [(i, j) for i in range(3) for j in range(3) if buttons[i][j]['text'] == ""]
+    if empty_cells:
+        x, y = random.choice(empty_cells)
+        on_click(x, y)
 
-    def reset_game():
-        nonlocal current_player
-        for btn in buttons:
-            btn["text"] = ""
-            btn["bg"] = "SystemButtonFace"
-        current_player = player_symbol
-        if opponent == "Bot" and current_player != player_symbol:
-            game_window.after(500, bot_move)
+def update_scoreboard():
+    score_label_x.config(text=f"{player_names['X']}: {player_scores['X']}")
+    score_label_o.config(text=f"{player_names['O']}: {player_scores['O']}")
 
-    
-    title_label = tk.Label(game_window, text="tic tac toe", font=("Arial", 16))
-    title_label.grid(row=0, column=0, columnspan=3, pady=5)
-
+def check_winner():
    
-    for i in range(9):
-        btn = tk.Button(game_window, text="", font=("Arial", 24), width=5, height=2,
-                        command=lambda i=i: on_click(i))
-        btn.grid(row=(i // 3) + 1, column=i % 3)
-        buttons.append(btn)
-
+    for i in range(3):
+        if buttons[i][0]['text'] == buttons[i][1]['text'] == buttons[i][2]['text'] != "":
+            for j in range(3):
+                buttons[i][j].config(bg="lightgreen")
+            return True
     
-    reset_btn = tk.Button(game_window, text="play again", command=reset_game)
-    reset_btn.grid(row=4, column=0, columnspan=3, sticky="we", pady=10)
+    for i in range(3):
+        if buttons[0][i]['text'] == buttons[1][i]['text'] == buttons[2][i]['text'] != "":
+            for j in range(3):
+                buttons[j][i].config(bg="lightgreen")
+            return True
+    
+    if buttons[0][0]['text'] == buttons[1][1]['text'] == buttons[2][2]['text'] != "":
+        for i in range(3):
+        if buttons[0][2]['text'] == buttons[1][1]['text'] == buttons[2][0]['text'] != "":
+        for i in range(3):
+            buttons[i][2 - i].config(bg="lightgreen")
+        return True
+    return False
 
-    game_window.mainloop()
+def is_draw():
+    return all(btn['text'] != "" for row in buttons for btn in row)
 
-
-title_label = tk.Label(start_window, text="select settings", font=("Arial", 14))
-title_label.pack(pady=10)
-
-
-name_label = tk.Label(start_window, text="your name:")
-name_label.pack()
-name_entry = tk.Entry(start_window, textvariable=player_name)
-name_entry.pack(pady=5)
-
-# اختيار X أو O
-xo_label = tk.Label(start_window, text="select symbol:")
-xo_label.pack()
-x_radio = tk.Radiobutton(start_window, text="X", variable=player_choice, value="X")
-o_radio = tk.Radiobutton(start_window, text="O", variable=player_choice, value="O")
-x_radio.pack()
-o_radio.pack()
-opponent_label.pack()
-player_radio = tk.Radiobutton(start_window, text="another player", variable=opponent_choice, value="Player")
-bot_radio = tk.Radiobutton(start_window, text="computer", variable=opponent_choice, value="Bot")
-player_radio.pack()
-bot_radio.pack()
+def reset_game():
+    global current_player
+    current_player = "X"
+    for row in buttons:
+        for btn in row:
+            btn.config(text="", fg="black", bg="SystemButtonFace")
 
 
-start_btn = tk.Button(start_window, text="start game", font=("Arial", 12), command=start_game)
-start_btn.pack(pady=20)
+mode_frame = tk.Frame(window)
+mode_frame.pack(pady=40)
 
-start_window.mainloop()
+tk.Label(mode_frame, text="Select Game Mode:", font=("Arial", 16)).pack(pady=10)
+mode_var = tk.StringVar(value="2P")
+tk.Radiobutton(mode_frame, text="2 Players", variable=mode_var, value="2P", font=("Arial", 14)).pack(anchor="w", padx=20)
+tk.Radiobutton(mode_frame, text="1 Player vs Computer", variable=mode_var, value="1P", font=("Arial", 14)).pack(anchor="w", padx=20)
+
+mode_btn = tk.Button(mode_frame, text="Next", font=("Arial", 14), width=12, command=select_mode)
+mode_btn.pack(pady=15)
 
 
-opponent_label = tk.Label(start_window, text="select opponent:")
+name_frame = tk.Frame(window)
+
+label_x = tk.Label(name_frame, text="Player X Name:", font=("Arial", 14))
+label_x.grid(row=0, column=0, padx=10, pady=5, sticky="e")
+entry_x = tk.Entry(name_frame, font=("Arial", 14))
+entry_x.grid(row=0, column=1, pady=5)
+
+label_o = tk.Label(name_frame, text="Player O Name:", font=("Arial", 14))
+label_o.grid(row=1, column=0, padx=10, pady=5, sticky="e")
+entry_o = tk.Entry(name_frame, font=("Arial", 14))
+entry_o.grid(row=1, column=1, pady=5)
+
+start_btn = tk.Button(name_frame, text="Start Game", font=("Arial", 14), width=15, command=start_game)
+start_btn.grid(row=2, column=0, columnspan=2, pady=10)
+
+back_btn = tk.Button(name_frame, text="back", font=("Arial", 12), width=10, command=go_back_to_mode)
+back_btn.grid(row=3, column=0, columnspan=2)
+
+
+window.mainloop()
+            buttons[i][i].config(bg="lightgreen")
+        return True
